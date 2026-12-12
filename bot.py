@@ -17,7 +17,9 @@ API_HASH = os.environ["API_HASH"]
 SESSION = os.environ["SESSION_STRING"]
 BOT_TOKEN = os.environ["BOT_TOKEN"]          # boshqaruv boti (BotFather)
 ADMIN_ID = int(os.environ["ADMIN_ID"])       # sizning Telegram ID
-GROQ_KEY = os.environ["GROQ_API_KEY"]
+GROQ_KEY = os.environ.get("GROQ_API_KEY")
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 TZ = ZoneInfo(os.environ.get("TZ_NAME", "Asia/Tashkent"))
 STATE_FILE = "state.json"
@@ -53,6 +55,14 @@ def in_hours():
 # ---------------- Groq ----------------
 async def groq(system, user, temp=0.9):
     async with httpx.AsyncClient(timeout=45) as h:
+        if GEMINI_KEY:
+            r = await h.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+                headers={"x-goog-api-key": GEMINI_KEY},
+                json={"systemInstruction": {"parts": [{"text": system}]},
+                      "contents": [{"role": "user", "parts": [{"text": user}]}],
+                      "generationConfig": {"temperature": temp, "maxOutputTokens": 300}})
+            return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
         r = await h.post("https://api.groq.com/openai/v1/chat/completions",
                          headers={"Authorization": f"Bearer {GROQ_KEY}"},
                          json={"model": MODEL, "temperature": temp, "max_tokens": 300,
